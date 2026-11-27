@@ -11,6 +11,7 @@ use Cyrnetix\X11\Dispatcher\ListenerRegistry;
 use Cyrnetix\X11\Drawing\Renderer;
 use Cyrnetix\X11\Event\X11ButtonPressEvent;
 use Cyrnetix\X11\Event\X11ButtonReleaseEvent;
+use Cyrnetix\X11\Event\X11ClientMessageEvent;
 use Cyrnetix\X11\Event\X11KeyPressEvent;
 use Cyrnetix\X11\Event\X11MotionEvent;
 use Cyrnetix\X11\Event\X11SelectionClearEvent;
@@ -135,6 +136,11 @@ final class WidgetManager
         $registry->addListener(X11SelectionNotifyEvent::class,  $this->client->onSelectionNotify(...));
         $registry->addListener(X11SelectionRequestEvent::class, $this->client->onSelectionRequest(...));
         $registry->addListener(X11SelectionClearEvent::class,   $this->client->onSelectionClear(...));
+
+        // The window manager asking a managed child window to close. Here for
+        // the same reason as the clipboard: an application that had to register
+        // it would forget, and Alt+F4 on its dialog would do nothing.
+        $registry->addListener(X11ClientMessageEvent::class, $this->client->onClientMessage(...));
     }
 
     /**

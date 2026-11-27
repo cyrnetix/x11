@@ -15,6 +15,7 @@ use Cyrnetix\X11\Drawing\FontMetrics;
 use Cyrnetix\X11\Drawing\GcState;
 use Cyrnetix\X11\Drawing\Rect;
 use Cyrnetix\X11\Drawing\Renderer;
+use Cyrnetix\X11\Event\X11ClientMessageEvent;
 use Cyrnetix\X11\Event\X11SelectionClearEvent;
 use Cyrnetix\X11\Event\X11SelectionNotifyEvent;
 use Cyrnetix\X11\Event\X11SelectionRequestEvent;
@@ -67,6 +68,21 @@ final class X11Client
     private int $windowWidth  = 360;
     private int $windowHeight = 280;
     private bool $focused     = false;
+
+    /**
+     * Whether the main window is on screen, from its own MapNotify and
+     * UnmapNotify. Only {@see keepKeyboardReachable()} reads it: SetInputFocus
+     * on a window that is not viewable is a BadMatch error.
+     */
+    private bool $mainWindowMapped = false;
+
+    /**
+     * Managed child windows that were shown and are not on screen yet, keyed
+     * by window id. See {@see settleManagedWindow()}.
+     *
+     * @var array<int, true>
+     */
+    private array $awaitingMap = [];
 
     private ?WidgetManager $widgetManager  = null;
     private int             $dialogWindowId = 0;
@@ -141,7 +157,10 @@ final class X11Client
     /** Predefined atoms from the X11 spec — no InternAtom round trip needed. */
     public const ATOM_PRIMARY  = 1;
     private const ATOM_CARDINAL = 6;
+    private const ATOM_ATOM     = 4;
     private const ATOM_STRING   = 31;
+    private const ATOM_WINDOW   = 33;
+    private const ATOM_WM_TRANSIENT_FOR = 68;
     private const ATOM_WM_NAME  = 39;
     /** WM_NORMAL_HINTS and its type, WM_SIZE_HINTS. Predefined, so no round trip. */
     private const ATOM_WM_NORMAL_HINTS = 40;
@@ -1051,6 +1070,8 @@ final class X11Client
             // Before dispatching: an event that means the main window just came
             // forward is the cue to put the floating windows back above it.
             $this->keepFloatingOnTop($raw);
+            $this->settleShownWindows($raw);
+            $this->keepKeyboardReachable($raw);
 
             $event = $this->eventParser->parseOne($raw);
             if ($event !== null) {
@@ -1086,6 +1107,93 @@ final class X11Client
         if ($window !== $this->windowId) return;
 
         $this->raiseFloatingWindows();
+    }
+
+    /**
+     * Notice the first Expose of a managed window that was just shown: it is
+     * on screen now, so {@see settleManagedWindow()} can do what had to wait.
+     */
+    private function settleShownWindows(string $raw): void
+    {
+        // Expose = 12, `window` at byte 4.
+        if ($this->awaitingMap === [] || (ord($raw[0]) & 0x7F) !== 12) return;
+
+        $exposed = unpack('V', substr($raw, 4, 4))[1];
+        if (!isset($this->awaitingMap[$exposed])) return;
+
+        unset($this->awaitingMap[$exposed]);
+        $window = $this->findChildWindow($exposed);
+        if ($window !== null) $this->settleManagedWindow($window);
+    }
+
+    /**
+     * Give the main window the input focus when one of the other windows is
+     * clicked.
+     *
+     * Every window besides the main one is override-redirect, so the window
+     * manager never gives it the input focus, and none of them asks for key
+     * events. Keys typed "into" a form therefore arrive on the *main* window,
+     * and only while the main window has the focus. That fails in one common
+     * case: the user switches to another program and comes back by clicking the
+     * form. The window manager took the focus away when they left (under WSLg
+     * it sets the focus to None) and does not give it back for a click on an
+     * override-redirect window. The form is on screen, the caret is in the
+     * field, and every key is dropped. With a modal form the pointer grab also
+     * hides the main window from the pointer, so the user sees no way out.
+     *
+     * So a click on one of our other windows sets the focus to the main window
+     * ourselves. The request does nothing when the main window already has the
+     * focus. It carries the click's own timestamp, so the server ignores it if
+     * the focus changed again after the click.
+     *
+     * **This is the weaker of two answers, and it does not work everywhere.**
+     * Weston (WSLg) undoes a focus change it did not make itself whenever no X
+     * window is active on its side, which is exactly the case described above.
+     * There the only thing that works is a window the window manager can
+     * focus: `createChildWindow(..., managed: true)`. Such a window is skipped
+     * here. This request stays for the windows that are not managed, on window
+     * managers that leave a client's focus request alone.
+     *
+     * The wheel (buttons 4 and up) does not count as a click, and a click on
+     * the main window is left to the window manager.
+     */
+    private function keepKeyboardReachable(string $raw): void
+    {
+        $code = ord($raw[0]) & 0x7F;
+
+        // UnmapNotify = 18, MapNotify = 19: `event` at byte 4, `window` at 8.
+        if ($code === 18 || $code === 19) {
+            if (unpack('V', substr($raw, 8, 4))[1] === $this->windowId) {
+                $this->mainWindowMapped = $code === 19;
+            }
+            return;
+        }
+
+        // ButtonPress = 4: button at byte 1, time at 4, `event` window at 12.
+        if ($code !== 4 || ord($raw[1]) > 3) return;
+        if ($this->conn === null || !$this->mainWindowMapped) return;
+
+        $window = unpack('V', substr($raw, 12, 4))[1];
+        if (!$this->isFloatingWindow($window)) return;
+
+        $time = unpack('V', substr($raw, 4, 4))[1];
+
+        // SetInputFocus opcode 42, revert-to = PointerRoot (1), which is what
+        // the window manager itself uses.
+        $this->conn->write(pack('CCvVV', 42, 1, 3, $this->windowId, $time));
+    }
+
+    /** Is this one of our override-redirect windows: a child window or a built-in dialog? */
+    private function isFloatingWindow(int $windowId): bool
+    {
+        if ($windowId === 0 || $windowId === $this->windowId) return false;
+
+        if ($windowId === $this->dialogWindowId || $windowId === $this->fileDialogWindowId) return true;
+
+        // A managed window is not floating: the window manager focuses it.
+        $window = $this->findChildWindow($windowId);
+
+        return $window !== null && !$window->managed;
     }
 
     /**
@@ -1606,6 +1714,8 @@ final class X11Client
      * @param Widget|null  $root    Widget subtree to paint into it, rooted at (0, 0).
      * @param Closure|null $painter Alternative for a hand-drawn window: Closure(Renderer): void.
      * @param bool $alwaysOnTop Re-raise it whenever the main window comes forward.
+     * @param bool $managed     Let the window manager focus it. Needed for a window
+     *                          the user types into; see {@see ChildWindow::$managed}.
      */
     public function createChildWindow(
         int      $width,
@@ -1614,6 +1724,7 @@ final class X11Client
         ?Widget  $root        = null,
         ?Closure $painter     = null,
         bool     $alwaysOnTop = false,
+        bool     $managed     = false,
     ): ChildWindow {
         $window = new ChildWindow(
             $this,
@@ -1624,6 +1735,7 @@ final class X11Client
             $root,
             $painter,
             $alwaysOnTop,
+            $managed,
         );
 
         $this->childWindows[] = $window;
@@ -1730,25 +1842,7 @@ final class X11Client
         $id = $this->allocateResourceId();
         $window->attach($id);
 
-        // ButtonPress | ButtonRelease | PointerMotion | Button1Motion | Exposure
-        $eventMask = 0x0004 | 0x0008 | 0x0040 | 0x0100 | 0x8000;
-
-        $translucent = $this->argbVisual !== 0;
-        $valueMask   = $translucent
-            ? 0x0002 | 0x0008 | 0x0200 | 0x0800 | 0x2000
-            : 0x0002 | 0x0200 | 0x0800;
-        $values = $translucent
-            ? pack('VVVVV', $this->windowBackgroundPixel(), 0, 1, $eventMask, $this->colormapId)
-            : pack('VVV', $this->windowBackgroundPixel(), 1, $eventMask);
-
-        // CreateWindow opcode 1. override-redirect so the window manager leaves
-        // it alone and the toolkit owns the whole frame.
-        $request  = pack('CCvVVssvvvvVV', 1, $this->depth, 8 + intdiv(strlen($values), 4),
-                         $id, $this->root,
-                         0, 0, max(1, $window->width()), max(1, $window->height()),
-                         0, 1, $this->visual, $valueMask);
-        $request .= $values;
-        $this->conn->write($request);
+        $this->sendCreateWindow($window, 0, 0);
 
         $this->attachRenderer($window->renderer, $id);
         $window->renderer->setFonts($this->fontId, $this->boldFontId);
@@ -1757,6 +1851,45 @@ final class X11Client
         }
 
         $this->logger->debug('Application window created', ['id' => sprintf('0x%x', $id)]);
+    }
+
+    /**
+     * The CreateWindow request for a child window, at these root coordinates,
+     * plus what a managed one tells the window manager about itself.
+     *
+     * Separate from {@see realiseWindow()} because a managed window is created
+     * again every time it is shown; see {@see windowShow()}.
+     */
+    private function sendCreateWindow(ChildWindow $window, int $x, int $y): void
+    {
+        $id = $window->id();
+
+        // ButtonPress | ButtonRelease | PointerMotion | Button1Motion | Exposure
+        $eventMask = 0x0004 | 0x0008 | 0x0040 | 0x0100 | 0x8000;
+        // A managed window gets the input focus itself, so its keys arrive on
+        // it: KeyPress | KeyRelease as well.
+        if ($window->managed) $eventMask |= 0x0001 | 0x0002;
+        $overrideRedirect = $window->managed ? 0 : 1;
+
+        $translucent = $this->argbVisual !== 0;
+        $valueMask   = $translucent
+            ? 0x0002 | 0x0008 | 0x0200 | 0x0800 | 0x2000
+            : 0x0002 | 0x0200 | 0x0800;
+        $values = $translucent
+            ? pack('VVVVV', $this->windowBackgroundPixel(), 0, $overrideRedirect, $eventMask, $this->colormapId)
+            : pack('VVV', $this->windowBackgroundPixel(), $overrideRedirect, $eventMask);
+
+        // CreateWindow opcode 1. override-redirect so the window manager leaves
+        // it alone and the toolkit owns the whole frame — unless the window is
+        // managed, see ChildWindow::$managed.
+        $request  = pack('CCvVVssvvvvVV', 1, $this->depth, 8 + intdiv(strlen($values), 4),
+                         $id, $this->root,
+                         $x, $y, max(1, $window->width()), max(1, $window->height()),
+                         0, 1, $this->visual, $valueMask);
+        $request .= $values;
+        $this->conn->write($request);
+
+        if ($window->managed) $this->describeToWindowManager($window);
     }
 
     /** The allocate resource id. */
@@ -1772,21 +1905,164 @@ final class X11Client
     {
         if ($this->conn === null || !$window->exists()) return;
 
-        // ConfigureWindow opcode 12: x | y | width | height
-        $this->conn->write(pack('CCvVvvVVVV', 12, 0, 7, $window->id(), 0x000F, 0,
-            $x, $y, max(1, $width), max(1, $height)));
+        if ($window->managed) {
+            // A managed window is made again for every show: DestroyWindow
+            // (opcode 4), then CreateWindow with the same id, which the server
+            // has just freed, at the place it should appear.
+            //
+            // Unmapping and mapping the same window is not enough. Weston
+            // remembers where a window was, puts it back there when it is
+            // mapped again, and ignores a move asked for while it is hidden.
+            // A move asked for right after the map is lost too, because the
+            // window manager places the window a moment later. A new window
+            // has no history: it appears where it was created. The title is
+            // read again as well, since it can change between two shows
+            // ("Log in to the dev cluster").
+            $this->conn->write(pack('CCvV', 4, 0, 2, $window->id()));
+            $this->sendCreateWindow($window, $x, $y);
+            $this->applyManagedSizeHints($window, $x, $y, max(1, $width), max(1, $height));
+        } else {
+            // ConfigureWindow opcode 12: x | y | width | height
+            $this->conn->write(pack('CCvVvvVVVV', 12, 0, 7, $window->id(), 0x000F, 0,
+                $x, $y, max(1, $width), max(1, $height)));
+        }
         $this->conn->write(pack('CCvV', 8, 0, 2, $window->id()));                    // MapWindow
         $this->raiseWindow($window->id());
+
+        if ($window->managed) {
+            // The window manager maps a managed window, not this request, so
+            // the window is not on screen yet. The rest happens when it is:
+            // see settleManagedWindow().
+            $this->awaitingMap[$window->id()] = true;
+            return;
+        }
 
         if ($modal) {
             $this->grabPointerFor($window->id(), 'child window');
         }
     }
 
+    /**
+     * Tell the window manager what a managed child window is, once, when the
+     * window is created.
+     *
+     * - **WM_TRANSIENT_FOR** names the main window as its owner, which is what
+     *   keeps a dialog above its application and out of the task bar.
+     * - **_MOTIF_WM_HINTS** with no decorations, because the toolkit draws the
+     *   caption and the border itself — the same request the main window makes.
+     * - **WM_PROTOCOLS** with WM_DELETE_WINDOW. Without it a window manager
+     *   closes a window by killing the connection, and the connection is the
+     *   whole application: Alt+F4 on a dialog would end the program. With it
+     *   the request arrives as a ClientMessage, see {@see onClientMessage()}.
+     */
+    private function describeToWindowManager(ChildWindow $window): void
+    {
+        $id = $window->id();
+
+        $this->changeProperty($id, self::ATOM_WM_TRANSIENT_FOR, self::ATOM_WINDOW, 32, pack('V', $this->windowId));
+        $this->changeProperty($id, self::ATOM_WM_NAME, self::ATOM_STRING, 8, $this->managedTitle($window));
+
+        $this->withAtom('_MOTIF_WM_HINTS', function (int $atom) use ($id): void {
+            // flags = MWM_HINTS_DECORATIONS (2), decorations = 0.
+            $this->changeProperty($id, $atom, $atom, 32, pack('V5', 2, 0, 0, 0, 0));
+        });
+        $this->withAtom('WM_PROTOCOLS', function (int $protocols) use ($id): void {
+            $this->withAtom('WM_DELETE_WINDOW', function (int $delete) use ($id, $protocols): void {
+                $this->changeProperty($id, $protocols, self::ATOM_ATOM, 32, pack('V', $delete));
+            });
+        });
+    }
+
+    /** The name a managed window is listed under: its form's title, else the application's. */
+    private function managedTitle(ChildWindow $window): string
+    {
+        $root  = $window->root();
+        $title = $root !== null && method_exists($root, 'getTitle') ? (string) $root->getTitle() : '';
+
+        return $title !== '' ? $title : $this->windowTitle;
+    }
+
+    /**
+     * WM_NORMAL_HINTS for a managed child window: where it wants to be, and a
+     * minimum and maximum size that are equal. That is how ICCCM says "fixed
+     * size"; a form is laid out for one size and has no resize border.
+     */
+    private function applyManagedSizeHints(ChildWindow $window, int $x, int $y, int $width, int $height): void
+    {
+        $this->changeProperty(
+            $window->id(),
+            self::ATOM_WM_NORMAL_HINTS,
+            self::ATOM_WM_SIZE_HINTS,
+            32,
+            pack(
+                'V18',
+                0x01 | 0x04 | 0x10 | 0x20,               // USPosition | PPosition | PMinSize | PMaxSize
+                $x, $y, $width, $height,
+                $width, $height,                         // min
+                $width, $height,                         // max
+                0, 0,                                    // width_inc, height_inc
+                0, 0, 0, 0,                              // min/max aspect
+                0, 0,                                    // base width, height
+                0,                                       // win_gravity
+            ),
+        );
+    }
+
+    /**
+     * Finish showing a managed window, now that it is on screen.
+     *
+     * Called for the first Expose after {@see windowShow()}. The pointer grab
+     * could not be taken at the MapWindow request, because for a managed
+     * window that request only *asks* the window manager to map it. GrabPointer
+     * on a window that is not viewable yet fails with NotViewable, and the
+     * dialog is then not modal: a click on the main window goes to the main
+     * window.
+     */
+    private function settleManagedWindow(ChildWindow $window): void
+    {
+        if ($this->conn === null || !$window->isMapped()) return;
+
+        if ($window->modal) {
+            $this->grabPointerFor($window->id(), 'child window');
+        }
+
+        // Whatever was drawn before this moment went to a window that was not
+        // on screen, and the server threw it away.
+        $this->windowRedraw($window);
+    }
+
+    /**
+     * The window manager asks a managed child window to close (Alt+F4, or
+     * "Close" in a task switcher).
+     *
+     * Passed to the form's own close hook, the one its caption's close box
+     * calls: closing is the application's decision, and it must not matter
+     * which of the two the user reached for. Registered by
+     * {@see \Cyrnetix\X11\UI\WidgetManager::register()}.
+     */
+    public function onClientMessage(X11ClientMessageEvent $event): PromiseInterface
+    {
+        if (($this->atoms['WM_PROTOCOLS'] ?? 0) === 0
+            || $event->messageType !== $this->atoms['WM_PROTOCOLS']
+            || $event->data[0] !== ($this->atoms['WM_DELETE_WINDOW'] ?? -1)) {
+            return resolve(null);
+        }
+
+        $window = $this->findChildWindow($event->windowId);
+        $root   = $window?->root();
+        if ($window !== null && $window->isMapped() && $root !== null && method_exists($root, 'requestClose')) {
+            $root->requestClose();
+        }
+
+        return resolve(null);
+    }
+
     /** Unmaps a child window, releasing its grab if it had one. */
     public function windowHide(ChildWindow $window, bool $modal): void
     {
         if ($this->conn === null || !$window->exists()) return;
+
+        unset($this->awaitingMap[$window->id()]);
 
         if ($modal) {
             $this->ungrabPointer();
@@ -1806,6 +2082,11 @@ final class X11Client
     public function windowResize(ChildWindow $window, int $width, int $height): void
     {
         if ($this->conn === null || !$window->exists()) return;
+
+        // A managed window's size is pinned by its hints, so those move first.
+        if ($window->managed) {
+            $this->applyManagedSizeHints($window, $window->x(), $window->y(), max(1, $width), max(1, $height));
+        }
 
         $this->conn->write(pack('CCvVvvVV', 12, 0, 5, $window->id(), 0x000C, 0,
             max(1, $width), max(1, $height)));

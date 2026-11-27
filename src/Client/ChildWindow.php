@@ -27,9 +27,11 @@ use Cyrnetix\X11\UI\Widget\Widget;
  * it, a click at (40, 30) in this window can match a main-window widget that
  * happens to sit at (40, 30) there.
  *
- * The window is created `override-redirect`, so the window manager leaves it
- * alone entirely and the toolkit draws the whole frame — the same as the two
- * built-in dialogs, and what makes a themed caption possible.
+ * The window is created `override-redirect` by default, so the window manager
+ * leaves it alone entirely and the toolkit draws the whole frame — the same as
+ * the two built-in dialogs. The price is that such a window never gets the
+ * input focus. A window the user types into should be created with
+ * `managed: true` instead; see {@see $managed}.
  */
 final class ChildWindow
 {
@@ -75,6 +77,32 @@ final class ChildWindow
          * like the application has hung.
          */
         public readonly bool       $alwaysOnTop = false,
+        /**
+         * Let the window manager manage this window instead of ignoring it.
+         *
+         * **Set this for a window the user types into.** An override-redirect
+         * window never gets the input focus: its keys arrive on the main
+         * window, and only while the main window has the focus. That breaks
+         * when the user switches to another program and comes back by clicking
+         * the form. Under WSLg the form then is the active window on the
+         * Windows side, no X window has the focus, and every key is dropped —
+         * a login box that cannot be typed into until the main window is
+         * clicked. Nothing a client can do repairs that for a window the
+         * window manager ignores (Weston undoes a focus change it did not
+         * make, and ignores a request to activate a window).
+         *
+         * A managed window is an ordinary top-level window. The window manager
+         * can focus it, so a click on it, or a switch to it, makes typing work.
+         * It is marked as belonging to the main window (WM_TRANSIENT_FOR), asks
+         * for no decorations — the toolkit still draws the caption and the
+         * border — and has a fixed size.
+         *
+         * What changes for the application: nothing. What changes on screen:
+         * the window manager maps the window, so it appears a moment later than
+         * an override-redirect window would, and the window manager may show it
+         * in its task switcher under the form's title.
+         */
+        public readonly bool       $managed = false,
     ) {}
 
     /** Put this window back above the main one. */

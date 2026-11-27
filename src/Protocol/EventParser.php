@@ -6,6 +6,7 @@ namespace Cyrnetix\X11\Protocol;
 use Cyrnetix\X11\Event\AbstractX11Event;
 use Cyrnetix\X11\Event\X11ButtonPressEvent;
 use Cyrnetix\X11\Event\X11ButtonReleaseEvent;
+use Cyrnetix\X11\Event\X11ClientMessageEvent;
 use Cyrnetix\X11\Event\X11ConfigureEvent;
 use Cyrnetix\X11\Event\X11ErrorEvent;
 use Cyrnetix\X11\Event\X11ExposeEvent;
@@ -77,8 +78,22 @@ final class EventParser
             29 => $this->parseSelectionClear($raw),
             30 => $this->parseSelectionRequest($raw),
             31 => $this->parseSelectionNotify($raw),
+            33 => $this->parseClientMessage($raw),
             default => null,
         };
+    }
+
+    /** A message from another client, usually the window manager. */
+    private function parseClientMessage(string $raw): X11ClientMessageEvent
+    {
+        /** @var array<string, int> $e */
+        $e = unpack('Ctype/Cformat/vseq/Vwindow/Vmessage/Vd0/Vd1/Vd2/Vd3/Vd4', $raw);
+
+        return new X11ClientMessageEvent(
+            windowId:    $e['window'],
+            messageType: $e['message'],
+            data:        $e['format'] === 32 ? [$e['d0'], $e['d1'], $e['d2'], $e['d3'], $e['d4']] : [0, 0, 0, 0, 0],
+        );
     }
 
     /** Another client took a selection we owned. */

@@ -200,7 +200,16 @@ server: the ones that check what goes over the wire — `caption_test.php`,
 
 ## Status and limits
 
-**Current release: `v0.3.3`.** A `TreeView` can select more than one row:
+**Current release: `v0.4.1`.** A window with a text field can be created
+with `createChildWindow(..., managed: true)`. The default child window is one
+the window manager ignores, so it never gets the input focus; under WSLg such a
+window could not be typed into after a switch to another program and a click
+back on it. A managed window is an ordinary top-level window without
+decorations, so it gets the focus when it opens and when it is clicked.
+
+**`v0.4.0`** added the `solaris9` theme.
+
+**`v0.3.3`**: a `TreeView` can select more than one row:
 `setMultiSelect(true)` turns on Ctrl+click to add or remove a row and
 Shift+click to select a run. `getSelection()` returns the set, and
 `TreeSelectionChangedEvent` reports every change to it, including a row

@@ -95,7 +95,9 @@ $form->addChild($ok);
 $form->addChild($cancel);
 
 // One call: a real top-level window with this subtree painted into it.
-$formWindow = $client->createChildWindow(320, 170, modal: true, root: $form);
+// managed: the user types into it, so the window manager has to be able to
+// give it the input focus. See ChildWindow::$managed.
+$formWindow = $client->createChildWindow(320, 170, modal: true, root: $form, managed: true);
 
 $doubleClick = new DoubleClickDetector();
 $handlers = [
