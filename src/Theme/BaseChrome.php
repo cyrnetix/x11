@@ -420,7 +420,7 @@ abstract class BaseChrome implements Chrome
     }
 
     /** Most eras run their client area flush to the frame. */
-    public function clientEdge(Renderer $r, Rect $content): void {}
+    public function clientEdge(Renderer $r, Rect $content, bool $active = true): void {}
 
     /** @return array{int, int, int} */
     protected function captionBackground(bool $active): array
@@ -641,6 +641,42 @@ abstract class BaseChrome implements Chrome
 
         $r->setForeground(...$this->palette->forText($style));
         $r->drawGlyphs($text, $x, $baselineY);
+    }
+
+    /**
+     * Draws a block of pixels written as rows of one-letter tones, for the
+     * small shapes that are a drawing and not a formula: a 12-pixel radio
+     * button, the cut corner of a button, a caption box. `$tones` maps each
+     * letter to its colour, and a space leaves that pixel alone.
+     *
+     * `$from` and `$to` swap letters first, as strtr() does, so one block can
+     * serve the normal, the held and the disabled state.
+     *
+     * @param list<string>                      $rows
+     * @param array<string, array{int,int,int}> $tones
+     */
+    protected function stampPixels(
+        Renderer $r,
+        int $x,
+        int $y,
+        array $rows,
+        array $tones,
+        string $from = '',
+        string $to = '',
+    ): void {
+        $points = [];
+        foreach ($rows as $j => $row) {
+            if ($from !== '') $row = strtr($row, $from, $to);
+            for ($i = 0, $n = strlen($row); $i < $n; $i++) {
+                if ($row[$i] === ' ') continue;
+                $points[$row[$i]][] = [$x + $i, $y + $j];
+            }
+        }
+
+        foreach ($points as $letter => $at) {
+            $r->setForeground(...$tones[$letter]);
+            $r->drawPixels($at);
+        }
     }
 
     /**

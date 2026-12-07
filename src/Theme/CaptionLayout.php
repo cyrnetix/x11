@@ -49,7 +49,7 @@ final class CaptionLayout
         $y   = $band->y + intdiv($band->height - $size, 2);
         $out = [];
 
-        $cursor = $caption->x + $m->captionPadding;
+        $cursor = $caption->x + $m->captionButtonInset();
         foreach ($leading as $button) {
             $out[] = [$button, Rect::of($cursor, $y, $size, $size)];
             $cursor += $size + $m->captionButtonGap;
@@ -57,7 +57,7 @@ final class CaptionLayout
 
         // The trailing group is placed right-to-left so it stays flush to the
         // edge, then reversed back into visual order.
-        $cursor = $caption->right() - $m->captionPadding + 1;
+        $cursor = $caption->right() - $m->captionButtonInset() + 1;
         $tail   = [];
         foreach (array_reverse($trailing) as $button) {
             $cursor -= $size;

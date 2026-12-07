@@ -204,6 +204,14 @@ final class Metrics
         public readonly int  $captionButtonGap    = 2,
         public readonly int  $captionPadding      = 2,
         /**
+         * How far the button groups sit in from the two ends of the caption,
+         * when that differs from {@see $captionPadding} (which also sets the
+         * gap above the buttons). System 7 keeps its close box eight pixels in
+         * with stripes on both sides of it, but only three from the top. Null
+         * means "the same as the padding", which is every other era.
+         */
+        public readonly ?int $captionButtonInset  = null,
+        /**
          * Rows kept clear at the *bottom* of the caption, below the buttons and
          * the drag texture. Mac OS 9 leaves four so the bar reads as taller than
          * its furniture; Windows and Motif centre theirs and leave none.
@@ -330,10 +338,16 @@ final class Metrics
             max(0, $this->captionHeight - $this->captionPadding - $this->captionInnerBottom),
         );
 
-        return 2 * $this->captionPadding
+        return 2 * $this->captionButtonInset()
             + $buttonCount * ($size + $this->captionButtonGap)
             + 2 * $this->captionTitleGap
             + $titleWidth;
+    }
+
+    /** The inset of the caption's button groups from its ends; see {@see $captionButtonInset}. */
+    public function captionButtonInset(): int
+    {
+        return $this->captionButtonInset ?? $this->captionPadding;
     }
 
     /** Height of one half of an up-down spinner. */

@@ -62,7 +62,8 @@ final class PlatinumTheme extends BaseTheme
             faceShadow:          $shadow,
             faceDarkShadow:      $dark,
             text:                $black,
-            textDisabled:        Palette::hex(0x999999),
+            // Disabled labels, and the title of a window that is not in front.
+            textDisabled:        Palette::hex(0x777777),
             textEmboss:          $white,
             textDim:             Palette::hex(0x888888),
             content:             $white,
@@ -80,7 +81,8 @@ final class PlatinumTheme extends BaseTheme
             // …but menus reverse, unlike list selections.
             menuHighlight:       $menuBlue,
             menuHighlightText:   $white,
-            track:               $gray1,
+            // Only the progress bar reads this; the scrollbar draws its own trough.
+            track:               $trough,
             progressTrough:      $trough,
             progressBar:         $progress,
             captionActive:       $caption,
@@ -88,7 +90,7 @@ final class PlatinumTheme extends BaseTheme
             captionActiveText:   $black,
             captionInactive:     $caption,
             captionInactiveEnd:  $caption,
-            captionInactiveText: Palette::hex(0x888888),
+            captionInactiveText: Palette::hex(0x777777),
             frame:               $black,
             focus:               $menuBlue,
             accent:              $menuBlue,
@@ -114,7 +116,8 @@ final class PlatinumTheme extends BaseTheme
             checkBoxGap:          5,
             radioSize:            12,
             radioGap:             5,
-            scrollBarThickness:   15,
+            // Black line to black line, with 14 pixels between them.
+            scrollBarThickness:   16,
             scrollBarMinThumb:    16,
             // Mac OS 8.5 onwards parked both arrows at the far end of the bar.
             scrollBarArrowsTogether: true,
@@ -127,9 +130,11 @@ final class PlatinumTheme extends BaseTheme
             treeRowHeight:        17,
             treeToggleSize:       10,
             // Trapezoid tabs whose sides slope in by 6px over their height.
-            tabHeight:            20,
+            // 21 rows, and 12 pixels between a label and the foot of each slope.
+            tabHeight:            21,
             tabBorder:            1,
             tabSlant:             6,
+            tabLabelPadding:      6,
             tabActiveLift:        0,
             menuBarHeight:        20,
             menuItemHeight:       18,
@@ -137,10 +142,12 @@ final class PlatinumTheme extends BaseTheme
             statusBarHeight:      20,
             toolbarButtonSize:    22,
             // One smooth blue bar, never a segment stack.
-            progressBorder:       1,
+            // A hairline of shading, then the black frame.
+            progressBorder:       2,
             progressChunked:      false,
             fieldHeight:          20,
-            fieldButtonWidth:     16,
+            // A pop-up's arrow section is this plus its #AAAAAA rule.
+            fieldButtonWidth:     20,
             fieldPadding:         3,
             calendarHeaderHeight: 22,
             upDownWidth:          15,
@@ -151,18 +158,21 @@ final class PlatinumTheme extends BaseTheme
             trackbarThumbShort:   16,
             trackbarThumbPoint:   5,
             tickLength:           4,
-            dialogTitleHeight:    20,
+            // Two plain rows, twelve rows of stripes and four plain rows: the
+            // same 18 rows a window has between its white edge and its content.
+            dialogTitleHeight:    18,
             dialogButtonWidth:    62,
             dialogButtonHeight:   20,
             // Caption: title centred, close box at the *left*, and zoom then
             // collapse at the right — the real Mac OS 9 order.
             captionHeight:          16,
-            captionButtonSize:      12,
-            captionButtonGap:       4,
-            // Boxes sit flush against the frame and share the top twelve rows
-            // with the pinstripes; the bottom four stay plain.
+            // A box is 13 pixels with its two hairlines, and boxes are 3 apart.
+            captionButtonSize:      13,
+            captionButtonGap:       3,
+            // Boxes sit flush against the frame. The pinstripes fill the top
+            // twelve rows; a box's white hairline is the thirteenth.
             captionPadding:         0,
-            captionInnerBottom:     4,
+            captionInnerBottom:     3,
             captionTitleCentred:    true,
             captionLeading:         [CaptionButton::Close],
             captionTrailing:        [CaptionButton::Maximize, CaptionButton::Minimize],

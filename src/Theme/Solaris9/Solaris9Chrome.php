@@ -489,7 +489,7 @@ final class Solaris9Chrome extends BaseChrome
     }
 
     /** One raised pixel around the client area, inside the caption and the frame. */
-    public function clientEdge(Renderer $r, Rect $content): void
+    public function clientEdge(Renderer $r, Rect $content, bool $active = true): void
     {
         if ($content->isEmpty()) return;
 

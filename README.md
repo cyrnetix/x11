@@ -67,13 +67,14 @@ not be picked up silently. To follow the branch instead of a release, use
 
 ## Themes
 
-Eight complete looks, and several of them in more than one colour:
+Nine complete looks, and several of them in more than one colour:
 
 | id | look | variants |
 |---|---|---|
 | `win9x` | Windows 9x / 2000 | Standard, Dark, High Contrast |
 | `win31` | Windows 3.1x | Standard, Dark |
 | `platinum` | Mac OS 9 | — |
+| `system7` | Classic Mac OS: System 7, white dialogs and black outlines | — |
 | `cde` | CDE / Motif | — |
 | `solaris9` | Solaris 9: CDE 1.5 under dtwm, in Sun's default palette | — |
 | `beos` | BeOS R5 | — |
@@ -200,7 +201,15 @@ server: the ones that check what goes over the wire — `caption_test.php`,
 
 ## Status and limits
 
-**Current release: `v0.4.1`.** A window with a text field can be created
+**Current release: `v0.5.0`.** A new theme, `system7`: classic Mac OS as
+System 7.0 drew it, with white dialogs, black outlines and a striped title bar.
+The `platinum` theme (Mac OS 9) was compared with screenshots pixel by pixel
+and redrawn where it differed: the caption boxes, the window edge, fields,
+buttons, tabs, the scrollbar and the progress bar. `Chrome::clientEdge()` now
+takes `bool $active`, so a `Chrome` written outside this package has to add
+that parameter.
+
+**`v0.4.1`**: a window with a text field can be created
 with `createChildWindow(..., managed: true)`. The default child window is one
 the window manager ignores, so it never gets the input focus; under WSLg such a
 window could not be typed into after a switch to another program and a click

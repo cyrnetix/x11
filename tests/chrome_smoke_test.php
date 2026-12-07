@@ -34,6 +34,7 @@ use Cyrnetix\X11\Theme\Fluent\FluentTheme;
 use Cyrnetix\X11\Theme\Material\MaterialTheme;
 use Cyrnetix\X11\Theme\MessageIcon;
 use Cyrnetix\X11\Theme\Platinum\PlatinumTheme;
+use Cyrnetix\X11\Theme\System7\System7Theme;
 use Cyrnetix\X11\Theme\Surface;
 use Cyrnetix\X11\Theme\TextStyle;
 use Cyrnetix\X11\Theme\Theme;
@@ -177,7 +178,7 @@ $sizes = [
 
 /** @var list<Theme> $themes */
 $themes = [
-    new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme(),
+    new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme(),
     new FluentTheme(), new MaterialTheme(),
 ];
 

@@ -40,7 +40,7 @@ final class WindowFramePainter
         // or beside the tab, which is what makes it read as part of the outline
         // rather than as something sitting inside a full-width frame.
         $chrome->windowBorder($r, $frame->bodyRect($r), $active);
-        $chrome->clientEdge($r, $frame->contentRect());
+        $chrome->clientEdge($r, $frame->contentRect(), $active);
 
         // A caption that only spans part of the top edge (BeOS's tab) leaves a
         // strip beside it for the theme to fill — the desktop, in that era.

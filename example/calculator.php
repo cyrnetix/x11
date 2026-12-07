@@ -44,6 +44,7 @@ use Cyrnetix\X11\Theme\Solaris9\Solaris9Theme;
 use Cyrnetix\X11\Theme\Fluent\FluentTheme;
 use Cyrnetix\X11\Theme\Material\MaterialTheme;
 use Cyrnetix\X11\Theme\Platinum\PlatinumTheme;
+use Cyrnetix\X11\Theme\System7\System7Theme;
 use Cyrnetix\X11\Theme\ThemeManager;
 use Cyrnetix\X11\Theme\Win31\Win31Theme;
 use Cyrnetix\X11\Theme\Win9x\Win9xTheme;
@@ -77,7 +78,7 @@ $logger = new Logger('calc');
 $logger->pushHandler(new StreamHandler('php://stderr', Level::Warning));
 
 $themes = new ThemeManager(
-    new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme(),
+    new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme(),
     new FluentTheme(), new MaterialTheme(),
 );
 

@@ -40,6 +40,7 @@ use Cyrnetix\X11\Theme\Material\MaterialTheme;
 use Cyrnetix\X11\Theme\Metrics;
 use Cyrnetix\X11\Theme\Palette;
 use Cyrnetix\X11\Theme\Platinum\PlatinumTheme;
+use Cyrnetix\X11\Theme\System7\System7Theme;
 use Cyrnetix\X11\Theme\Theme;
 use Cyrnetix\X11\Theme\ThemeManager;
 use Cyrnetix\X11\Theme\Win31\Win31Theme;
@@ -201,7 +202,7 @@ $check('a variant switch is announced as one', $heard,
 
 echo "the themes that shipped before this\n";
 
-foreach ([new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $theme) {
+foreach ([new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $theme) {
     $check(sprintf('%s still has exactly one variant', $theme->id()), count($theme->variants()), 1);
 }
 

@@ -44,6 +44,7 @@ use Cyrnetix\X11\Theme\Material\MaterialTheme;
 use Cyrnetix\X11\Theme\Metrics;
 use Cyrnetix\X11\Theme\Chrome;
 use Cyrnetix\X11\Theme\Platinum\PlatinumTheme;
+use Cyrnetix\X11\Theme\System7\System7Theme;
 use Cyrnetix\X11\Theme\ThemeManager;
 use Cyrnetix\X11\Theme\Win31\Win31Theme;
 use Cyrnetix\X11\Theme\Win9x\Win9xTheme;
@@ -174,7 +175,7 @@ echo "registration\n";
 // ---- there is only one way to draw a caption ----------------------------
 echo "one path\n";
 $check('Chrome has no titleBar()',       method_exists(Chrome::class, 'titleBar'), false);
-foreach ([new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $theme) {
+foreach ([new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $theme) {
     $check("  {$theme->id()}: nor does its chrome",
         method_exists($theme->chrome(), 'titleBar'), false);
 }
@@ -183,7 +184,7 @@ foreach ([new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(
 // Same metrics, same caption, same button lists: the two windows cannot place
 // them differently, because there is one function that does it.
 echo "shared placement\n";
-$themes = new ThemeManager(new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme());
+$themes = new ThemeManager(new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme());
 $renderer = new Renderer();
 
 foreach (['win9x', 'win31', 'platinum', 'cde', 'solaris9', 'beos'] as $id) {
@@ -357,7 +358,7 @@ $check('a leading button wins over the margin', $band($withButton)->x > 10, true
 
 // The eras that shipped before this are unchanged: each takes its inset from its
 // own leading button, exactly as it did.
-foreach ([new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $era) {
+foreach ([new Win9xTheme(), new Win31Theme(), new PlatinumTheme(), new System7Theme(), new CdeTheme(), new Solaris9Theme(), new BeOsTheme()] as $era) {
     $check(sprintf('%s keeps a zero margin', $era->id()), $era->metrics()->captionTitleMargin, 0);
     $check(sprintf('%s is still inset by its button', $era->id()), $band($era->metrics())->x > 10, true);
 }

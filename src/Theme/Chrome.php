@@ -228,9 +228,10 @@ interface Chrome
     /**
      * Frame drawn just outside the client area, between it and the window
      * furniture. Only themes with a non-zero {@see Metrics::$windowClientEdge}
-     * draw anything here.
+     * draw anything here. `$active` is for an era whose frame changes colour
+     * with the window's focus, so this ring can change with it.
      */
-    public function clientEdge(Renderer $r, Rect $content): void;
+    public function clientEdge(Renderer $r, Rect $content, bool $active = true): void;
 
     /** Resize grip in the corner of a status bar. */
     public function grip(Renderer $r, Rect $rect): void;
